@@ -65,15 +65,19 @@ export function originAcross(g, node, slot, depth = 0) {
 /* Readers: nodes that compute a value at the run, but whose value is already known in the browser (it is stored in widgets).
    A reader gets (graph, node, outputSlot, depth, follow) and returns {value, ok}, or null when the value cannot be told (then the switch on the node is used).
    Add a reader for another node pack here (READERS["Node type"] = fn). */
-const widgetLines = (n) => { const w = (n.widgets || []).find((x) => typeof x.value === "string" && x.value.includes("\n")) || (n.widgets || [])[0]; return String(w?.value ?? "").split("\n").map((x) => x.trim()).filter(Boolean); };
-const stateOf = (n, name) => { // the JSON {"name": value, ...} that ValuePresets keeps
-    const cands = [...(n.widgets || []).map((w) => w.value), ...(n.widgets_values || [])];
-    for (const v of cands) {
-        if (typeof v !== "string" || v[0] !== "{") continue;
-        try { const o = JSON.parse(v); if (o && typeof o === "object" && name in o) return o; } catch {}
-    }
-    return null;
-};
+// Read the current widget first. During restoration the same fields may
+// only be available in ComfyUI's named or positional saved values.
+function obvpmWidget(n, key, index) {
+    return widgetOf(n, key)?.value ?? n.widgets_values_named?.[key] ?? n.widgets_values?.[index];
+}
+const widgetLines = (n) => String(obvpmWidget(n, "names", 0) ?? "").split(/\r?\n/).map((s) => s.trim()).filter(Boolean);
+function stateOf(n, name) {
+    const raw = obvpmWidget(n, "values", 2);
+    try {
+        const state = typeof raw === "string" ? JSON.parse(raw) : raw;
+        return state && Object.hasOwn(state, name) ? state : null;
+    } catch { return null; }
+}
 // obvpm: ValuePresets -> (Bundle ->) Unbundle -> the wire.  Unbundle output N is the N-th name of its list.
 function obvpmValue(g, node, name, depth, follow) {
     const o = originAcross(g, node, 0);
@@ -88,7 +92,9 @@ function obvpmValue(g, node, name, depth, follow) {
 }
 export const READERS = {
     "Unbundle (obvpm)": (g, node, slot, depth, follow) => {
-        const name = widgetLines(node)[slot];
+        const output = node.outputs?.[slot];
+        const label = output?.label || output?.localized_name;
+        const name = widgetLines(node)[slot] || (label !== output?.name ? label : null);
         return name ? obvpmValue(g, node, name, depth, follow) : null;
     },
 };
@@ -100,9 +106,9 @@ function followBool(g, node, slot, depth) {
     if (!o) return { ok: false };
     const src = o.node;
     g = o.g;
-    if (isPass(src)) return followBool(g, src, 0, depth + 1);
     const reader = READERS[src.type];
     if (reader) return reader(g, src, o.slot, depth, followBool) || { ok: false };
+    if (isPass(src)) return followBool(g, src, 0, depth + 1);
     const ws = src.widgets || [];
     const outName = src.outputs?.[o.slot]?.name;
     let w = ws.find((x) => x.name === outName);

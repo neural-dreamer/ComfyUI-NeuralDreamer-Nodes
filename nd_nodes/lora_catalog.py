@@ -204,6 +204,11 @@ def _usage_text(value):
     return str(value)
 
 
+def _civitai_id(value):
+    text = str(value).strip()
+    return text if text.isascii() and text.isdecimal() else ""
+
+
 def _extras(lm, cv, info):
     """(page url, usage tips, version name, notes) — only what the files really say."""
     url = ""
@@ -217,9 +222,10 @@ def _extras(lm, cv, info):
             mid = d.get("modelId")
             if mid is None and isinstance(d.get("model"), dict):
                 mid = d["model"].get("id")
-            if isinstance(mid, (int, str)) and str(mid).strip().isdigit():
-                vid = d.get("id")
-                url = f"https://civitai.com/models/{int(str(mid))}" + (f"?modelVersionId={int(str(vid))}" if isinstance(vid, (int, str)) and str(vid).strip().isdigit() else "")
+            mid = _civitai_id(mid)
+            if mid:
+                vid = _civitai_id(d.get("id"))
+                url = f"https://civitai.com/models/{mid}" + (f"?modelVersionId={vid}" if vid else "")
                 break
     usage = _usage_text(lm.get("usage_tips"))
     version = ""
@@ -439,14 +445,34 @@ def entry(name, full):
         st = os.stat(full)
     except OSError:
         return None
-    return {"name": name, "folder": FOLDER, "size": st.st_size, "mtime": int(st.st_mtime), **lora_info(full)}
+    try:
+        info = lora_info(full)
+    except Exception as exc:
+        logging.warning("[Neural Dreamer Nodes] Cannot read LoRA details for %s: %s", name, exc)
+        mark = read_mark(full)
+        info = {**EMPTY, "nsfw": mark is True, "nsfw_src": "user" if mark is not None else "auto"}
+    return {"name": name, "folder": FOLDER, "size": st.st_size, "mtime": int(st.st_mtime), **info}
 
 
-def list_loras(fp=None):
+def list_loras(fp=None, refresh=False):
     fp = fp or _folder_paths()
     out = []
-    for name in fp.get_filename_list(FOLDER):
-        full = fp.get_full_path(FOLDER, name)
+    # ComfyUI normally detects changes by directory mtime. An explicit reload also
+    # picks up files on synced or mounted folders that kept their old timestamp.
+    if refresh:
+        getattr(fp, "filename_list_cache", {}).pop(FOLDER, None)
+    try:
+        names = fp.get_filename_list(FOLDER)
+    except FileNotFoundError:
+        # A directory remembered by ComfyUI's mtime cache was just removed.
+        getattr(fp, "filename_list_cache", {}).pop(FOLDER, None)
+        names = fp.get_filename_list(FOLDER)
+    for name in names:
+        try:
+            full = fp.get_full_path(FOLDER, name)
+        except OSError as exc:
+            logging.warning("[Neural Dreamer Nodes] Cannot resolve LoRA %s: %s", name, exc)
+            continue
         e = entry(name, full) if full else None
         if e:
             out.append(e)
@@ -624,10 +650,11 @@ def register():
     @routes.get("/nd/loras")
     async def nd_loras_list(request):
         try:
-            return web.json_response(list_loras())
-        except Exception as e:  # a broken file must not break the gallery
+            return web.json_response(list_loras(refresh=request.query.get("refresh") == "1"),
+                                     headers={"Cache-Control": "no-store"})
+        except Exception as e:
             logging.warning("[Neural Dreamer Nodes] LoRA list failed: %s", e)
-            return web.json_response([])
+            return web.json_response({"error": "Cannot read the LoRA catalog"}, status=500)
 
 
 register()

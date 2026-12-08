@@ -9,7 +9,7 @@
 //   ND Bypass Groups    : the names of groups in a text, one per line
 // Every node has a status line and, while it is selected, a dashed outline around the nodes it manages.
 import { app } from "../../scripts/app.js";
-import { chain, toast, isSelected } from "./nd_common.js";
+import { chain, isSelected } from "./nd_common.js";
 import { tr, ensureLang } from "./lora_gallery.js";
 import { LANG_EVENT } from "./nd_i18n.js";
 import * as core from "./nd_bypass_core.js";
@@ -35,6 +35,7 @@ const sigOf = (n) => { const i = n.__ndInfo; return i ? JSON.stringify([i.on, i.
 
 // one pass over every graph; returns how many modes changed
 export function reconcileAll() {
+    if (app.configuringGraph) return 0;
     let changed = 0;
     for (const g of graphsOf()) changed += core.reconcile(g).changed;
     let repaint = changed > 0;
@@ -43,7 +44,7 @@ export function reconcileAll() {
         if (s !== n.__ndSig) { n.__ndSig = s; repaint = true; }
         if (n.__ndInfo?.unreadable && !n.__ndWarned) {
             n.__ndWarned = true;
-            ensureLang().then(() => toast("warn", tr("ND Bypass"), tr("The value of this switch cannot be read before the run (it is computed by the node that feeds it). The switch on the node is used.")));
+            ensureLang().then(() => n.__ndWarned && console.warn(`[ND Bypass #${n.id}]`, tr("The value of this switch cannot be read before the run (it is computed by the node that feeds it). The switch on the node is used.")));
         }
         if (!n.__ndInfo?.unreadable) n.__ndWarned = false;
         if (n.comfyClass === core.NODES) refreshPins(n);

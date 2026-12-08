@@ -96,7 +96,7 @@ export function nsfwButton(cls = "nd-lr-btn icon") {
 
 /* ------------------------------------------------------------------ the catalog */
 
-let catalogP = null;
+let catalogP = null, rescanning = false, haveCatalog = false;
 export const enc = encodeURIComponent;
 export const baseName = (n) => String(n).split(/[\\/]/).pop();
 export const dirName = (n) => { const p = String(n).split(/[\\/]/); p.pop(); return p.join("/"); };
@@ -108,23 +108,27 @@ export const videoUrl = (m) => api.apiURL(`/nd/loras/video?name=${enc(m.name)}&v
 // It is ONE map for the page and its entries are updated in place: the list of the node, the gallery and every tile see the same data
 // (a mark made in the gallery reaches the rows of the node).
 const entries = new Map();
-export function catalog(fresh = false) {
-    if (!fresh && catalogP) return catalogP;
+export function catalog(fresh = false, rescan = false) {
+    if (catalogP) {
+        if (rescan && !rescanning) return catalogP.catch(() => {}).then(() => catalog(true, true));
+        return catalogP;
+    }
+    if (!fresh && haveCatalog) return Promise.resolve(entries);
+    rescanning = rescan;
     catalogP = (async () => {
-        try {
-            const r = await api.fetchApi("/nd/loras");
-            if (!r.ok) return entries;
-            const list = await r.json(), names = new Set();
-            for (const m of list) {
-                names.add(m.name);
-                const old = entries.get(m.name);
-                if (old) { for (const k of Object.keys(old)) delete old[k]; Object.assign(old, m); } else entries.set(m.name, m);
-            }
-            for (const k of [...entries.keys()]) if (!names.has(k)) entries.delete(k);
-            if (fresh) window.dispatchEvent(new CustomEvent(MARK_EVENT, { detail: { name: null } }));
-            return entries;
-        } catch { return entries; }
-    })();
+        const r = await api.fetchApi(rescan ? "/nd/loras?refresh=1" : "/nd/loras", { cache: "no-store" });
+        if (!r.ok) throw new Error(`HTTP ${r.status}`);
+        const list = await r.json(), names = new Set();
+        for (const m of list) {
+            names.add(m.name);
+            const old = entries.get(m.name);
+            if (old) Object.assign(old, m); else entries.set(m.name, m);
+        }
+        for (const k of entries.keys()) if (!names.has(k)) entries.delete(k);
+        haveCatalog = true;
+        if (fresh) window.dispatchEvent(new CustomEvent(MARK_EVENT, { detail: { name: null } }));
+        return entries;
+    })().finally(() => { catalogP = null; });
     return catalogP;
 }
 
@@ -331,30 +335,38 @@ export function openGallery({ title = "", current = null, onPick } = {}) {
     modal.append(head, filters, grid);
 
     const saved = galleryFilter.get();
-    let info = new Map(), onlyFav = saved.fav, favs = favorites.all(), first = true;
+    let info = entries, loadError = "", onlyFav = saved.fav, favs = favorites.all(), first = true;
     const list = () => [...info.keys()];
     const fillFilters = () => {
         const dirs = [...new Set(list().map(dirName))].sort();
-        const bases = [...new Set(list().map((n) => info.get(n)?.base).filter(Boolean))].sort();
+        const baseValues = new Set(Array.from(info.values(), (m) => m.base || ""));
+        const showBase = baseValues.size > 1;
+        const bases = [...baseValues].filter(Boolean).sort();
         const keep = first ? [saved.dir, saved.base] : [selDir.value, selBase.value]; first = false;
         selDir.textContent = ""; selBase.textContent = "";
         selDir.append(new Option(tr("All folders"), ""), ...dirs.map((d) => new Option(d || tr("(no folder)"), d || "\u0000")));
         selBase.append(new Option(tr("All base models"), ""), ...bases.map((b) => new Option(b, b)));
         selDir.value = [...selDir.options].some((o) => o.value === keep[0]) ? keep[0] : "";
         selBase.value = [...selBase.options].some((o) => o.value === keep[1]) ? keep[1] : "";
-        selDir.style.display = dirs.length > 1 ? "" : "none";
-        selBase.style.display = bases.length > 1 ? "" : "none";
-        filters.style.display = dirs.length > 1 || bases.length > 1 ? "" : "none";
+        const showDir = dirs.length > 1;
+        if (!showDir) selDir.value = "";
+        if (!showBase) selBase.value = "";
+        selDir.style.display = showDir ? "" : "none";
+        selBase.style.display = showBase ? "" : "none";
+        filters.style.display = showDir || showBase ? "" : "none";
+        remember();
     };
     const remember = () => galleryFilter.set({ dir: selDir.value, base: selBase.value, fav: onlyFav });
     const dirty = () => !!(selDir.value || selBase.value || onlyFav || input.value.trim());
-    const match = (n) => {
-        const m = info.get(n) || {}, q = input.value.trim().toLowerCase();
+    const matchesFilters = (n) => {
         if (onlyFav && !favs.has(n)) return false;
         if (selDir.value && (selDir.value === "\u0000" ? dirName(n) : dirName(n) !== selDir.value)) return false;
-        if (selBase.value && m.base !== selBase.value) return false;
+        return !selBase.value || info.get(n).base === selBase.value;
+    };
+    const matchesQuery = (n, q) => {
+        const m = info.get(n);
         if (!q) return true;
-        return [n, m.title, m.base, ...(m.words || [])].some((x) => x && String(x).toLowerCase().includes(q));
+        return [n, m.title, m.base, ...(m.words || [])].some((x) => x && String(x).toLowerCase().replaceAll("\\", "/").includes(q));
     };
     // the info of a LoRA lies over the gallery; «back» returns to the tiles
     const showInfo = (m) => {
@@ -392,19 +404,51 @@ export function openGallery({ title = "", current = null, onPick } = {}) {
     function draw() {
         star.classList.toggle("on", onlyFav); clear.disabled = !dirty();
         grid.textContent = "";
-        const all = list().filter(match);
+        if (loadError) grid.append(el("div", "nd-lr-empty", loadError));
+        const q = input.value.trim().toLowerCase().replaceAll("\\", "/");
+        const hits = list().filter((n) => matchesQuery(n, q));
+        const all = hits.filter(matchesFilters);
+        if (!all.length && q && hits.length) {
+            const reset = el("button", "nd-lr-btn", tr("Search without filters"));
+            reset.type = "button";
+            reset.addEventListener("click", () => { selDir.value = ""; selBase.value = ""; onlyFav = false; changed(); });
+            const hint = el("div", "nd-lr-empty", tr("Matches are hidden by filters."));
+            hint.append(reset); grid.append(hint); return;
+        }
+        if (!info.size && (loadError || !haveCatalog)) return;
         if (!all.length) { grid.append(el("div", "nd-lr-empty", info.size ? tr("Nothing found") : tr("There are no models in this folder"))); return; }
         const plain = !input.value.trim() && !onlyFav && !selDir.value && !selBase.value;
         const sec = (t) => grid.append(el("div", "nd-lr-sec", t));
         const recent = plain ? recents.all().filter((n) => info.has(n)).slice(0, 6) : [];
         if (recent.length) { sec(tr("Recent")); for (const n of recent) grid.append(card(n)); sec(tr("All")); }
         else if (plain && all.some((n) => favs.has(n))) { sec(tr("Favourites")); for (const n of all.filter((x) => favs.has(x))) grid.append(card(n)); sec(tr("All")); }
-        for (const n of all.slice(0, 600)) grid.append(card(n));
-        if (all.length > 600) grid.append(el("div", "nd-lr-empty", tr("Showing the first 600. Narrow the search.")));
+        let next = 0;
+        const more = el("button", "nd-lr-btn nd-lr-more", tr("Show more"));
+        more.type = "button";
+        const appendPage = () => {
+            const page = document.createDocumentFragment();
+            const end = Math.min(next + 120, all.length);
+            while (next < end) page.append(card(all[next++]));
+            grid.insertBefore(page, more);
+            if (next === all.length) more.remove();
+        };
+        more.addEventListener("click", appendPage);
+        grid.append(more);
+        appendPage();
     }
     const repaintAll = () => {};   // the blur follows the attribute on <html> by itself (CSS); nothing to redraw
-    const relang = () => { ensureLang().then(() => { input.placeholder = tr("Search by name, trigger word or base model"); fillFilters(); draw(); }); };
-    const load = (fresh) => catalog(fresh).then((m) => { info = m; fillFilters(); draw(); });
+    const relang = () => { ensureLang().then(() => { input.placeholder = tr("Search by name, trigger word or base model"); if (!first) fillFilters(); draw(); }); };
+    const load = async (rescan = false) => {
+        try {
+            info = await catalog(true, rescan);
+            loadError = "";
+            fillFilters();
+        } catch (err) {
+            loadError = tr("Could not refresh the LoRA list. Click Reload to retry.");
+            console.warn("[Neural Dreamer Nodes] LoRA catalog:", err);
+        }
+        draw();
+    };
     input.addEventListener("input", draw);
     const changed = () => { remember(); draw(); };
     selDir.addEventListener("change", changed); selBase.addEventListener("change", changed);
@@ -417,8 +461,9 @@ export function openGallery({ title = "", current = null, onPick } = {}) {
     window.addEventListener("keydown", key, true);
     window.addEventListener(LANG_EVENT, relang);
     document.body.appendChild(back);
+    if (haveCatalog) fillFilters();
     draw();
-    load(true);
+    load();
     setTimeout(() => input.focus(), 0);
     return close;
 }
@@ -452,6 +497,7 @@ html[data-nd-nsfw="show"] .nd-lr-media.nsfw .nd-lr-nsfwtag{display:none}
 .nd-lr-sel{flex:1 1 0;min-width:0;height:28px;padding:0 8px;border:1px solid var(--border-color,#444);border-radius:6px;background:var(--comfy-input-bg,#222);color:var(--input-text,#ddd);font:inherit;font-size:12px;outline:0}
 .nd-lr-clear{height:28px}
 .nd-lr-grid{flex:1 1 auto;min-height:0;overflow-y:auto;overscroll-behavior:contain;display:grid;grid-template-columns:repeat(auto-fill,minmax(168px,1fr));gap:10px;align-content:start;grid-auto-rows:max-content;padding:2px 10px 12px}
+.nd-lr-more{grid-column:1/-1;justify-self:center}
 .nd-lr-sec{grid-column:1/-1;margin-top:4px;font-size:11px;letter-spacing:.06em;text-transform:uppercase;opacity:.5}
 .nd-lr-empty{grid-column:1/-1;display:flex;align-items:center;justify-content:center;gap:8px;padding:18px 10px;text-align:center;opacity:.55}
 .nd-lr-card{position:relative;display:flex;flex-direction:column;min-width:0;border:1px solid var(--border-color,#444);border-radius:8px;background:rgba(0,0,0,.18);cursor:pointer;outline:0;overflow:hidden;flex:none;transition:border-color .12s}

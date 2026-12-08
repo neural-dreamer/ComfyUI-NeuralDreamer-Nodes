@@ -161,16 +161,23 @@ export function stackView(node, opts = {}) {
         bar.append(add, nsfwButton("nd-lr-btn icon"), el("span", "nd-lr-count", list.length ? tr("{on} of {all} on", { on, all: list.length }) : ""));
     }
     // a mark made in the gallery: the rows follow it (the entries are shared); the listener goes away with the node
-    const onMark = () => { if (!root.isConnected && root.__seen) { window.removeEventListener(MARK_EVENT, onMark); return; } if (root.isConnected) root.__seen = true; draw(); };
+    const onMark = () => {
+        if (!root.isConnected && root.__seen) { window.removeEventListener(MARK_EVENT, onMark); return; }
+        if (root.isConnected) root.__seen = true;
+        if (loaded) draw(); else loadCatalog();
+    };
     window.addEventListener(MARK_EVENT, onMark);
-    catalog().then((m) => { info = m; loaded = true; draw(); });
+    const loadCatalog = (fresh = false) => catalog(fresh, fresh).then((m) => {
+        info = m; loaded = true; draw();
+    }).catch((err) => console.warn("[Neural Dreamer Nodes] LoRA catalog:", err));
+    loadCatalog();
     draw();
     return {
         el: root,
         // called by a timer: the list is redrawn only when somebody else changed it (another widget, loading a workflow, undo)
         update() { if (stackText(node) !== seen) draw(); },
         redraw: draw,
-        refresh() { catalog(true).then((m) => { info = m; loaded = true; draw(); }); },
+        refresh() { return loadCatalog(true); },
     };
 }
 

@@ -2,10 +2,10 @@
 
 Custom nodes for [ComfyUI](https://github.com/comfyanonymous/ComfyUI) by Neural Dreamer.
 
-[![Version](https://img.shields.io/badge/version-1.4.3-2f7de1)](https://github.com/neural-dreamer/ComfyUI-NeuralDreamer-Nodes/releases/latest)
+[![Version](https://img.shields.io/badge/version-1.4.4-2f7de1)](https://github.com/neural-dreamer/ComfyUI-NeuralDreamer-Nodes/releases/latest)
 [![License: MIT](https://img.shields.io/badge/license-MIT-2f7de1)](LICENSE)
 
-**English** · [Русский](README_RU.md)
+**English** · [Русский](README_RU.md) · [Changelog](CHANGELOG.md)
 
 ## Nodes
 
@@ -311,10 +311,11 @@ Applies several LoRAs one after another. Each LoRA has a switch, a strength for 
 
 - **Inputs**: `model`, optional `clip`. **Outputs**: `model`, `clip`, `trigger_words` (the trigger words of the enabled LoRAs). Without `clip` only the model is changed.
 - **+ LoRA** opens a gallery with search (name, trigger word or base model), a folder filter, a base model filter, favourites and recently used LoRAs. Every tile has an *info* button (trigger words you can tick and copy, usage tips, notes) and a link to the LoRA page when the metadata has one.
+- A standalone `.safetensors` file in a configured ComfyUI LoRA folder can be selected by filename, including its relative path. Metadata and previews are optional. Click **Reload** in the gallery after adding files to a synced or mounted folder.
+- **Show more** displays the next group of matches. Search covers the entire catalog. If a folder, base model or favourites filter hides every match, **Search without filters** keeps your query and searches all LoRAs.
 - **Strength**: a slider (default range -1.5 to 1.5), a field where any number can be typed (a typed number is never limited) and arrow buttons. The arrows change the value by 0.05, with Shift by 0.25; hold to repeat.
 - **Previews**: a picture or a video next to the LoRA file, muted, the first frame is shown until the pointer is over the tile (the video plays only on hover).
 - **NSFW filter**: previews of adult LoRAs are blurred. The eye button in the gallery and under the list turns the blur off for the whole page. A LoRA is marked automatically from the metadata (level R and above), and you can mark any LoRA yourself with the shield button on its tile: *Mark as NSFW*, *Mark as safe* or *Back to automatic*. Your mark is kept next to the LoRA in `name.nd.json`; files of other tools are never changed.
-- The interface of this node is in English.
 
 What is read next to a LoRA file `name.safetensors` (the first that exists wins):
 
@@ -370,7 +371,7 @@ Passes one value through. With the `condition` toggle on (true) the value goes t
 
 Three nodes that put other nodes into Bypass (or Mute) with a switch. Bypass is a function of the browser: a node in Bypass is left out of the prompt that goes to the server. So these nodes are virtual: they never reach the server. They set the mode of the nodes they manage right before a run, and also when you click a switch, when a workflow is loaded and twice a second.
 
-- **Switch**: a BOOLEAN toggle (`active`, or `on_N` for every pin of ND Bypass Nodes). It can be wired: connect a widget of another node (a Boolean primitive, a widget of an interface builder) and its value is read when the run is queued. Values kept in the widgets of a node pack are read through that pack's reader; ValuePresets / Unbundle / Bundle of comfyui-obvpm are supported, so a switch of a Value Presets node can drive a Bypass. A value that another node computes on the server is not known before the run; then the toggle on the node is used, and a notice says so.
+- **Switch**: a BOOLEAN toggle (`active`, or `on_N` for every pin of ND Bypass Nodes). It can be wired: connect a widget of another node (a Boolean primitive, a widget of an interface builder) and its value is read when the run is queued. Values kept in the widgets of a node pack are read through that pack's reader; ValuePresets / Unbundle / Bundle of comfyui-obvpm are supported, so a switch of a Value Presets node can drive a Bypass. A value that another node computes on the server is not known before the run; then the toggle on the node is used, and a warning with the node ID appears in the browser console.
 - **`mode`**: *bypass* (the data passes through the nodes as in the Bypass of ComfyUI) or *mute* (the nodes give nothing).
 - A node you set to Bypass or Mute by hand is never changed. A node that two of these nodes manage stays off while at least one of them is off; Mute is stronger than Bypass. Deleting one of these nodes gives its nodes back, and so does setting it to Bypass or Mute itself.
 - Every node has a status line (for example `Bypassing 3 nodes`). While it is selected, the nodes it manages get a dashed outline, and a switched-off node has a bar at its top edge.
