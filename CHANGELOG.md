@@ -1,5 +1,17 @@
 # Changelog
 
+## v1.5.0 — 2026-12-09
+
+### English
+
+- Added **ND H3 Hybrid Sampler** for MiniMax H3. It uses Euler for video and LCM for audio in a single sampling run, with one joint model prediction per step.
+- Select `nd_h3_euler_lcm` in the standard sampler lists. Workflows using the standalone sampler node can use the same node ID from this pack.
+
+### Русский
+
+- Добавлен **ND H3 Hybrid Sampler** для MiniMax H3. За один проход видео обновляется по Euler, звук по LCM. На каждом шаге используется одно совместное предсказание модели.
+- `nd_h3_euler_lcm` доступен в стандартных списках сэмплеров. Воркфлоу с отдельной нодой продолжают работать с тем же ID ноды из этого пака.
+
 ## v1.4.4 — 2026-12-08
 
 ### English

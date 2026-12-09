@@ -30,6 +30,7 @@ MODULES = [
     "lora_stack",
     "lora_catalog",
     "lora_stack_h3_temporal",
+    "h3_hybrid_sampler",
     "bypass_nodes",
 ]
 

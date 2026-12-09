@@ -2,7 +2,7 @@
 
 Кастомные ноды для [ComfyUI](https://github.com/comfyanonymous/ComfyUI) от Neural Dreamer.
 
-[![Version](https://img.shields.io/badge/version-1.4.4-2f7de1)](https://github.com/neural-dreamer/ComfyUI-NeuralDreamer-Nodes/releases/latest)
+[![Version](https://img.shields.io/badge/version-1.5.0-2f7de1)](https://github.com/neural-dreamer/ComfyUI-NeuralDreamer-Nodes/releases/latest)
 [![License: MIT](https://img.shields.io/badge/license-MIT-2f7de1)](LICENSE)
 
 [English](README.md) · **Русский** · [История изменений](CHANGELOG.md)
@@ -22,6 +22,7 @@
 | [ND Composition Settings](#nd-composition-settings) | `Neural Dreamer/Prompt` | Камера, объектив и размещение; один кадр или коллаж до 8 панелей |
 | [ND LoRA Stack](#nd-lora-stack) | `Neural Dreamer/Loaders` | Стек LoRA с превью (картинки и видео), галереей, NSFW-фильтром и кнопками ± для силы |
 | [ND LoRA Stack H3 Temporal](#nd-lora-stack-h3-temporal) | `Neural Dreamer/Loaders` | Тот же стек для MiniMax H3: каждая LoRA работает только в выбранные секунды, в видео и в его звуке |
+| [ND H3 Hybrid Sampler](#nd-h3-hybrid-sampler) | `Neural Dreamer/Sampling` | Гибридный сэмплер MiniMax H3. Euler для видео и LCM для звука в одной генерации. |
 | [ND Load Images](#nd-load-images) | `Neural Dreamer/Images` | 1–20 блоков изображений: загрузка, маска, кадрирование/поворот/отражение, Keep Proportion и слайдер |
 | [ND Resolution](#nd-resolution) | `Neural Dreamer/Images` | Размер изображения по соотношению сторон и одному числу |
 | [ND Batch Images](#nd-batch-images) | `Neural Dreamer/Images` | Собирает изображения в один батч, подгоняя под размер первого |
@@ -341,6 +342,16 @@ Character Prompt Builder. Слева колонка кнопок раздело�
 
 **Что нельзя разместить по времени.** У текста, референсных строк и слоёв, зависящих от шага сэмплера, своего времени нет. При включённом *Shared layers* они сохраняют полную силу (LoRA понимает триггер-слова, но может немного просачиваться вне диапазонов); при выключенном они работают без LoRA (строже, но слабее). Части LoRA, которые не являются низкоранговыми весами, применяются ко всему видео, а слои, которые нельзя обработать по времени, пропускаются с предупреждением в консоли. На модели, которая не MiniMax H3, каждая LoRA работает на всём видео, с предупреждением в консоли.
 
+## ND H3 Hybrid Sampler
+
+Гибридный сэмплер MiniMax H3. Euler для видео и LCM для звука в одной генерации.
+
+После установки или обновления пака перезапустите ComfyUI и выберите `nd_h3_euler_lcm` в **KSamplerSelect**, **KSampler** или **KSampler Advanced**. В графах с **SamplerCustomAdvanced** выберите его в уже подключённом **KSamplerSelect**. В **ND MiniMax H3 Director** используйте **Generation Settings → Base | Sampler**. Для сравнения с другими сэмплерами в Director поставьте **Base | Sub-Steps** в `0`.
+
+- За шаг H3 делает одно совместное предсказание. Сэмплер по отдельности обновляет видео и звук, а H3 получает обе части на следующем шаге. Изменение звука может повлиять на следующие предсказания видео.
+- Нужны модель MiniMax H3, совместный аудиовидеолатент и версия ComfyUI с нативной поддержкой H3 AV flow sampling (`ModelSamplingAV`). [Обновление сэмплинга звука H3 в ComfyUI](https://github.com/Comfy-Org/ComfyUI/pull/15243)
+- Для сохранённых воркфлоу доступна и нода **ND H3 Hybrid Sampler (Euler Video / LCM Audio)** с выходом `SAMPLER`. Если ранее устанавливали отдельный пак `ComfyUI-ND-H3-HybridSampler`, при переходе на 1.5.0 уберите его папку из `custom_nodes` и перезапустите ComfyUI. Воркфлоу, использующие отдельную ноду или имя сэмплера, откроются с этим паком.
+
 ## ND Multi Switch
 
 Переключает сразу группы значений. Входы идут парами, `true N` и `false N`, на каждую пару один выход. Тумблер `condition` выбирает сторону, откуда берутся выходы: `out N` равен `true N` при включённом тумблере и `false N` при выключенном.
@@ -439,6 +450,7 @@ ComfyUI-NeuralDreamer-Nodes/
 │   ├── batch_images.py
 │   ├── lora_stack.py, lora_catalog.py  # ND LoRA Stack и каталог LoRA (превью, NSFW-пометки)
 │   ├── lora_stack_h3_temporal.py, lora_temporal_core.py  # ND LoRA Stack H3 Temporal и его математика времени
+│   ├── h3_hybrid_sampler.py  # гибридный сэмплер H3 и нода с выходом SAMPLER
 │   ├── bypass_nodes.py     # три ноды Bypass (виртуальные, работают в браузере)
 │   └── params.py
 ├── js/

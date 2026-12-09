@@ -2,7 +2,7 @@
 
 Custom nodes for [ComfyUI](https://github.com/comfyanonymous/ComfyUI) by Neural Dreamer.
 
-[![Version](https://img.shields.io/badge/version-1.4.4-2f7de1)](https://github.com/neural-dreamer/ComfyUI-NeuralDreamer-Nodes/releases/latest)
+[![Version](https://img.shields.io/badge/version-1.5.0-2f7de1)](https://github.com/neural-dreamer/ComfyUI-NeuralDreamer-Nodes/releases/latest)
 [![License: MIT](https://img.shields.io/badge/license-MIT-2f7de1)](LICENSE)
 
 **English** · [Русский](README_RU.md) · [Changelog](CHANGELOG.md)
@@ -22,6 +22,7 @@ Custom nodes for [ComfyUI](https://github.com/comfyanonymous/ComfyUI) by Neural 
 | [ND Composition Settings](#nd-composition-settings) | `Neural Dreamer/Prompt` | Camera, lens and placement; one shot or a collage of up to 8 panels |
 | [ND LoRA Stack](#nd-lora-stack) | `Neural Dreamer/Loaders` | A stack of LoRAs with previews (pictures and video), a gallery, an NSFW filter and ± buttons for the strength |
 | [ND LoRA Stack H3 Temporal](#nd-lora-stack-h3-temporal) | `Neural Dreamer/Loaders` | The same stack for MiniMax H3: every LoRA works only in the seconds you choose, in the video and in its sound |
+| [ND H3 Hybrid Sampler](#nd-h3-hybrid-sampler) | `Neural Dreamer/Sampling` | Hybrid sampling for MiniMax H3. Euler updates video and LCM updates audio during the same generation. |
 | [ND Load Images](#nd-load-images) | `Neural Dreamer/Images` | 1–20 image blocks with upload, mask, crop/rotate/flip, Keep Proportion and a slider |
 | [ND Resolution](#nd-resolution) | `Neural Dreamer/Images` | Image size from an aspect ratio and one number |
 | [ND Batch Images](#nd-batch-images) | `Neural Dreamer/Images` | Joins images into one batch, fitting them to the size of the first |
@@ -341,6 +342,16 @@ The stack of [ND LoRA Stack](#nd-lora-stack) for **MiniMax H3**, where every LoR
 
 **What cannot be placed in time.** The text, the reference rows and the layers that depend on the sampling step have no time of their own. With *Shared layers* on they keep the full strength (the LoRA understands its trigger words, but may leak a little outside the ranges); with it off they work without the LoRA (stricter, but weaker). Parts of a LoRA that are not low-rank weights are applied to the whole video, and layers that cannot be handled in time are skipped with a warning in the console. On a model that is not MiniMax H3 every LoRA works on the whole video, with a warning in the console.
 
+## ND H3 Hybrid Sampler
+
+Hybrid sampling for MiniMax H3. Euler updates video and LCM updates audio during the same generation.
+
+After installing or updating the pack, restart ComfyUI and select `nd_h3_euler_lcm` in **KSamplerSelect**, **KSampler** or **KSampler Advanced**. With **SamplerCustomAdvanced**, keep your existing **KSamplerSelect** connection and pick the sampler there. In **ND MiniMax H3 Director**, use **Generation Settings → Base | Sampler**. To compare samplers in Director, set **Base | Sub-Steps** to `0`.
+
+- The sampler uses one joint H3 prediction per step. Audio and video are updated separately and both are fed back into the next step. Audio can influence later video predictions.
+- Requires a MiniMax H3 model, a joint video/audio latent and a ComfyUI build with native H3 AV flow sampling (`ModelSamplingAV`). [ComfyUI H3 audio sampling update](https://github.com/Comfy-Org/ComfyUI/pull/15243)
+- **ND H3 Hybrid Sampler (Euler Video / LCM Audio)** is also available as a node with a `SAMPLER` output for workflows that use it. If you installed the standalone `ComfyUI-ND-H3-HybridSampler` pack, remove its folder from `custom_nodes` when updating to 1.5.0 and restart ComfyUI. Existing workflows using the node or the sampler name can open with this pack.
+
 ## ND Multi Switch
 
 Switches whole groups of values at once. The inputs come in pairs, `true N` and `false N`, with one output per pair. The `condition` toggle picks the side the outputs are taken from: `out N` is `true N` when it is on and `false N` when it is off.
@@ -439,6 +450,7 @@ ComfyUI-NeuralDreamer-Nodes/
 │   ├── batch_images.py
 │   ├── lora_stack.py, lora_catalog.py  # ND LoRA Stack and the catalog of LoRAs (previews, NSFW marks)
 │   ├── lora_stack_h3_temporal.py, lora_temporal_core.py  # ND LoRA Stack H3 Temporal and its time maths
+│   ├── h3_hybrid_sampler.py  # H3 Euler video / LCM audio sampler and its selector node
 │   ├── bypass_nodes.py     # the three Bypass nodes (virtual, they work in the browser)
 │   └── params.py
 ├── js/
