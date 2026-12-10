@@ -1,5 +1,15 @@
 # Changelog
 
+## Unreleased
+
+### English
+
+- **ND Layout Prompt**: added the `output_mode` selector. **MOSS-Image** (default) keeps the existing JSON byte for byte. **Ideogram 4.6** outputs an official Ideogram 4.6 JSON caption with 0–1000 top-left boxes and a verbal location in each element description.
+
+### Русский
+
+- **ND Layout Prompt**: добавлен выбор `output_mode`. **MOSS-Image** (по умолчанию) отдаёт прежний JSON без изменений. **Ideogram 4.6** отдаёт официальный JSON caption Ideogram 4.6 с боксами 0–1000 от левого верхнего угла и словесным расположением в описании каждого элемента.
+
 ## v1.6.0 — 2026-12-10
 
 ### English

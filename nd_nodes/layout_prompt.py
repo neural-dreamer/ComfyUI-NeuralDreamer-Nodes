@@ -39,6 +39,101 @@ def _centered_edges(start, end, size):
     )
 
 
+OUTPUT_MODE_MOSS = "MOSS-Image"
+OUTPUT_MODE_IDEOGRAM = "Ideogram 4.6"
+OUTPUT_MODES = (OUTPUT_MODE_MOSS, OUTPUT_MODE_IDEOGRAM)
+
+# A first "object" box that covers (almost) the whole canvas is the scene itself,
+# so Ideogram gets it as `background` instead of as a placeable element.
+_FULL_CANVAS_MARGIN = 10
+
+
+def _percent(value):
+    return f"{round(value / 10)}%"
+
+
+def _verbal_location(bbox):
+    """Describe a 0-1000 [y_min, x_min, y_max, x_max] box in words, viewed from the top-left."""
+    y0, x0, y1, x1 = bbox
+    cy, cx = (y0 + y1) / 2, (x0 + x1) / 2
+    vertical = "top" if cy < 333 else "bottom" if cy > 667 else "center"
+    horizontal = "left" if cx < 333 else "right" if cx > 667 else "center"
+    if vertical == horizontal == "center":
+        area = "center"
+    elif horizontal == "center":
+        area = f"{vertical}-center"
+    elif vertical == "center":
+        area = f"center-{horizontal}"
+    else:
+        area = f"{vertical}-{horizontal}"
+    return (
+        f"Located in the {area} area, from {_percent(y0)} to {_percent(y1)} of the frame height "
+        f"from the top and from {_percent(x0)} to {_percent(x1)} of the frame width from the left."
+    )
+
+
+def _sentence(text):
+    text = text.strip()
+    return text + "." if text and text[-1] not in ".!?" else text
+
+
+def _ideogram_palette(palette):
+    """Uppercase #RRGGBB only (Ideogram rejects #RGB), at most 5 colors."""
+    colors = []
+    for color in palette or []:
+        color = str(color).strip().upper()
+        if len(color) == 4 and color[0] == "#":
+            color = "#" + "".join(ch * 2 for ch in color[1:])
+        if len(color) == 7 and color[0] == "#" and all(ch in "0123456789ABCDEF" for ch in color[1:]):
+            colors.append(color)
+    return colors[:5]
+
+
+def _is_full_canvas(bbox):
+    y0, x0, y1, x1 = bbox
+    low, high = _FULL_CANVAS_MARGIN, 1000 - _FULL_CANVAS_MARGIN
+    return y0 <= low and x0 <= low and y1 >= high and x1 >= high
+
+
+def _ideogram_prompt(caption, regions):
+    """Ideogram 4.6 text-to-image JSON caption.
+
+    Key order and key set follow the official caption verifier: top-level
+    high_level_description / compositional_deconstruction (style_description is
+    optional and left out, since the layout has no style data), then background and
+    elements with type, bbox [y_min, x_min, y_max, x_max] (integers 0-1000 from the
+    top-left), text (text elements only), desc and color_palette.
+    """
+    elements = []
+    background = ""
+    for index, (region, element) in enumerate(zip(regions, boxes.build_elements(regions))):
+        bbox = [int(value) for value in element["bbox"]]
+        desc = _sentence(str(element.get("desc") or ""))
+        palette = _ideogram_palette(element.get("color_palette"))
+        if (index == 0 and region.get("type") not in ("text", "character")
+                and _is_full_canvas(bbox)):
+            background = desc
+            if palette:
+                background = f"{background} Color palette: {', '.join(palette)}.".strip()
+            continue
+        desc = f"{desc} {_verbal_location(bbox)}".strip()
+        item = {"type": element["type"], "bbox": bbox}
+        if element["type"] == "text":
+            item["text"] = element["text"]
+        item["desc"] = desc
+        if palette:
+            item["color_palette"] = palette
+        elements.append(item)
+
+    return json.dumps({
+        "high_level_description": caption.strip(),
+        "compositional_deconstruction": {
+            "background": background,
+            "elements": elements,
+        },
+    }, ensure_ascii=False, separators=(",", ":"))
+
+
 def _layout_prompt(caption, regions, width, height):
     items = []
     for region, element in zip(regions, boxes.build_elements(regions)):
@@ -66,7 +161,7 @@ def _layout_prompt(caption, regions, width, height):
 
 class NDLayoutPrompt:
     CATEGORY = "Neural Dreamer/Prompt"
-    DESCRIPTION = "Draw bounding boxes and build a JSON layout prompt."
+    DESCRIPTION = "Draw bounding boxes and build a JSON layout prompt (MOSS-Image or Ideogram 4.6 format)."
     FUNCTION = "build_prompt"
     OUTPUT_NODE = True
     RETURN_TYPES = ("IMAGE", "BOUNDING_BOX", "STRING")
@@ -84,10 +179,17 @@ class NDLayoutPrompt:
             "optional": {
                 "background": ("IMAGE",),
                 "bboxes": ("BOUNDING_BOX,ARRAY,STRING", {"forceInput": True}),
+                "output_mode": (list(OUTPUT_MODES), {
+                    "default": OUTPUT_MODE_MOSS,
+                    "tooltip": "Format of the prompt output. MOSS-Image: pixel boxes from the canvas center. "
+                               "Ideogram 4.6: JSON caption with 0-1000 boxes and a verbal location in each description.",
+                }),
             },
         }
 
-    def build_prompt(self, width, height, layout, background=None, bboxes=None):
+    def build_prompt(self, width, height, layout, background=None, bboxes=None, output_mode=OUTPUT_MODE_MOSS):
+        if output_mode not in OUTPUT_MODES:
+            raise ValueError(f"Unknown output mode {output_mode!r}. Use one of: {', '.join(OUTPUT_MODES)}.")
         if not 64 <= width <= 16384 or not 64 <= height <= 16384:
             raise ValueError("Canvas width and height must be between 64 and 16384.")
         state = json.loads(layout)
@@ -110,7 +212,10 @@ class NDLayoutPrompt:
             saved = nodes.PreviewImage().save_images(background[:1], "nd.layout.background")
             ui["nd_layout_background"] = saved["ui"]["images"]
 
-        prompt = _layout_prompt(caption, regions, width, height)
+        if output_mode == OUTPUT_MODE_IDEOGRAM:
+            prompt = _ideogram_prompt(caption, regions)
+        else:
+            prompt = _layout_prompt(caption, regions, width, height)
         preview = boxes.render_preview(regions, width, height, _background_preview(background, width, height))
         return {"ui": ui, "result": (preview, boxes.fractions_to_bbox_frame(regions, width, height), prompt)}
 
