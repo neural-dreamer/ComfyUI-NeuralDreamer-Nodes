@@ -31,6 +31,7 @@ MODULES = [
     "lora_catalog",
     "lora_stack_h3_temporal",
     "h3_hybrid_sampler",
+    "layout_prompt",
     "bypass_nodes",
 ]
 

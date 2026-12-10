@@ -1,5 +1,23 @@
 # Changelog
 
+## v1.6.0 — 2026-12-10
+
+### English
+
+- Added **ND Layout Prompt**. Draw boxes in the classic interface or in Nodes 2.0 and get a preview, pixel boxes and a structured JSON layout prompt. The canvas follows the computed width and height on full or selected-node runs. It can display a background image and import boxes from a connected input.
+- Replaced the box and type selectors with custom menus. Each box has up to five color swatches with a picker, an eyedropper and right-click removal.
+- Boxes support short names and in-place caption and text editing. Press **Delete** to remove a selected box. Use **Expand canvas** to focus on the layout.
+- Lock boxes and drag their rows to reorder layers. The selector stays open after a drop. Manual text heights are saved, and the two text box fields share a resize handle. The centered **Clear all** control resets the layout after a confirmation that expires on its own.
+- Added a versioned editor API for the **Layout Prompt** widget in ND UI Builder 1.4.0. Edits from the graph and panel are saved in the same workflow layout.
+
+### Русский
+
+- Добавлена **ND Layout Prompt**. Рисуйте боксы в классическом интерфейсе или в Nodes 2.0 и получайте превью, боксы в пикселях и структурированный JSON-промпт раскладки. Канвас принимает вычисленные размеры при обычном и выборочном запуске, отображает подключённое фоновое изображение и импортирует боксы со входа.
+- Для выбора боксов и типов добавлены оформленные меню. В каждом боксе можно задать до пяти цветов через селектор или пипетку и удалить любой цвет правым кликом.
+- У боксов появились имена и редактирование описаний и надписей прямо на канвасе. Клавиша **Delete** удаляет выбранный бокс. Кнопка **Развернуть канвас** скрывает поля и палитру.
+- Боксы можно блокировать и перетаскивать в списке, который остаётся открытым после перетаскивания. Высоты текстовых полей сохраняются. У двух полей текстового бокса общая ручка изменения высоты. Кнопка **Очистить всё** расположена по центру внизу и запрашивает подтверждение, которое закрывается автоматически при бездействии.
+- Добавлен версионированный API редактора для виджета **Промпт раскладки** в ND UI Builder 1.4.0. Правки из графа и панели сохраняются в общей раскладке воркфлоу.
+
 ## v1.5.0 — 2026-12-09
 
 ### English

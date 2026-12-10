@@ -50,7 +50,10 @@ function scan(file, ui) {
     walk(parse(file), (n) => {
         if (n.type === "CallExpression") {
             const name = calleeName(n.callee);
-            if (name === "btn") {
+            if (file === "layout_prompt.js" && ["label", "field", "button"].includes(name)) {
+                strings(n.arguments[name === "button" ? 1 : 0], ui);
+                if (name === "button") strings(n.arguments[3], ui);
+            } else if (name === "btn") {
                 const raw = n.arguments[3]?.type === "Literal" && n.arguments[3].value === true;
                 if (!raw) strings(n.arguments[1], ui);
                 strings(n.arguments[2], ui);
@@ -81,6 +84,8 @@ function main() {
     scan("lora_temporal.js", ui);
     scan("lora_stack_h3_temporal.js", ui);
     scan("bypass_nodes.js", ui);
+    scan("layout_prompt.js", ui);
+    scan("layout_prompt_ui.js", ui);
     // the configuration of each builder: toggle texts, notes, titles, pin labels
     for (const f of ["character_builder.js", "outfit_builder.js", "pose_builder.js", "composition_settings.js"]) {
         walk(parse(f), (n) => {

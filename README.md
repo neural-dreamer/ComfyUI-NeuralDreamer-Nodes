@@ -2,7 +2,7 @@
 
 Custom nodes for [ComfyUI](https://github.com/comfyanonymous/ComfyUI) by Neural Dreamer.
 
-[![Version](https://img.shields.io/badge/version-1.5.0-2f7de1)](https://github.com/neural-dreamer/ComfyUI-NeuralDreamer-Nodes/releases/latest)
+[![Version](https://img.shields.io/badge/version-1.6.0-2f7de1)](https://github.com/neural-dreamer/ComfyUI-NeuralDreamer-Nodes/releases/latest)
 [![License: MIT](https://img.shields.io/badge/license-MIT-2f7de1)](LICENSE)
 
 **English** · [Русский](README_RU.md) · [Changelog](CHANGELOG.md)
@@ -20,6 +20,7 @@ Custom nodes for [ComfyUI](https://github.com/comfyanonymous/ComfyUI) by Neural 
 | [ND Outfit Builder](#nd-outfit-builder) | `Neural Dreamer/Prompt` | Outfit description by slot, with styles; feeds the Character Builder |
 | [ND Pose Builder](#nd-pose-builder) | `Neural Dreamer/Prompt` | Pose description: ready-made poses (Simple) or every part of the body (Advanced) |
 | [ND Composition Settings](#nd-composition-settings) | `Neural Dreamer/Prompt` | Camera, lens and placement; one shot or a collage of up to 8 panels |
+| [ND Layout Prompt](#nd-layout-prompt) | `Neural Dreamer/Prompt` | Draw bounding boxes and generate a JSON layout prompt. |
 | [ND LoRA Stack](#nd-lora-stack) | `Neural Dreamer/Loaders` | A stack of LoRAs with previews (pictures and video), a gallery, an NSFW filter and ± buttons for the strength |
 | [ND LoRA Stack H3 Temporal](#nd-lora-stack-h3-temporal) | `Neural Dreamer/Loaders` | The same stack for MiniMax H3: every LoRA works only in the seconds you choose, in the video and in its sound |
 | [ND H3 Hybrid Sampler](#nd-h3-hybrid-sampler) | `Neural Dreamer/Sampling` | Hybrid sampling for MiniMax H3. Euler updates video and LCM updates audio during the same generation. |
@@ -341,6 +342,24 @@ The stack of [ND LoRA Stack](#nd-lora-stack) for **MiniMax H3**, where every LoR
 **How it works.** A plain LoRA is merged into the weights of the model, so it acts on the whole video alike. A LoRA with time settings is not merged: it is computed next to each layer (the bypass mode of ComfyUI) and its weight is set for every moment of the video and of the sound separately. One sampling step is still one step, but such a LoRA makes the step somewhat slower than a merged one. LoRAs without time settings are merged exactly as in ND LoRA Stack.
 
 **What cannot be placed in time.** The text, the reference rows and the layers that depend on the sampling step have no time of their own. With *Shared layers* on they keep the full strength (the LoRA understands its trigger words, but may leak a little outside the ranges); with it off they work without the LoRA (stricter, but weaker). Parts of a LoRA that are not low-rank weights are applied to the whole video, and layers that cannot be handled in time are skipped with a warning in the console. On a model that is not MiniMax H3 every LoRA works on the whole video, with a warning in the console.
+
+## ND Layout Prompt
+
+**ND Layout Prompt** combines a bounding-box editor and a JSON layout prompt builder. The canvas works in the classic interface and with Nodes 2.0.
+
+- **Inputs** are `background` (optional IMAGE), `bboxes` (optional BOUNDING_BOX, ARRAY or JSON STRING), and `width` / `height` (INT widgets with input sockets).
+- **Outputs** are `preview` (IMAGE), `bboxes` (BOUNDING_BOX in pixels) and `prompt` (STRING). The JSON prompt contains the scene caption and ordered items with types, captions, optional exact text and palettes. Its boxes use pixel edges in `[top, left, bottom, right]` order relative to the canvas center. Use the output that matches your workflow, or adapt the JSON to the format expected by a downstream node.
+- Write a scene caption and drag on the canvas to draw a box. Drag the box or a corner to move or resize it. Set each box to **Object**, **Character** or **Text** and add a caption. Text boxes can also carry the exact text to render. Use the arrows to order boxes from background to foreground.
+- Give a box a short name for the selector and the canvas. Double-click a box to edit its caption in place. A text box also has an in-place **Text in image** field. Press **Delete** with a box selected and the editor active to remove it.
+- Use **Expand canvas** to hide the fields and palette and fill the node with the layout. In-place editing works in this view too. Press **Esc** or use the restore button to return to the full editor.
+- Lock a box to let pointer gestures pass through it. You can still select it from the list. Drag rows in the box list to reorder layers from back to front. The list stays open after a drop so you can check the new order.
+- The handles below the scene caption and box fields resize the text areas. The two fields of a text box share one handle. **Clear all** resets the layout after confirmation. If you leave the confirmation open, it closes after seven seconds.
+- Add up to five colors per box. Press **+** to add a white swatch, click the swatch to open the color picker, or use the eyedropper beside **+** to sample a color from the screen in a supported browser. Right-click a swatch to remove it.
+- For a background guide or imported boxes, connect `background` or `bboxes` and execute the node. A new set of incoming boxes replaces the current boxes. After import you can edit them locally.
+- For linked dimensions, run the workflow or select this node and use **Execute the selected output nodes**. The canvas adopts the resolved dimensions. Boxes keep their relative positions and sizes.
+- In ND UI Builder 1.4.0, add **Inputs → Layout Prompt** and bind it to this node. The graph and panel share the same layout saved in the workflow. [ND UI Builder](https://github.com/neural-dreamer/ComfyUI-ND-UI-Builder)
+
+Requires a ComfyUI build with **Create Bounding Boxes**.
 
 ## ND H3 Hybrid Sampler
 
