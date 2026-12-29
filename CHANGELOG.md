@@ -1,5 +1,17 @@
 # Changelog
 
+## v1.6.2 — 2026-12-29
+
+### English
+
+- **ND Bypass Groups** now finds nodes inside a subgraph before you open it. A group controlled by an external switch, including an obvpm Value Presets toggle, could previously stay active on the first run even when the switch was off.
+- **ND Bypass Groups**, **ND Bypass Nodes** and **ND Bypass Upstream** now restore nodes with UUIDs when you turn the switch back on or remove the controller. Manually applied Bypass and Mute modes are preserved.
+
+### Русский
+
+- **ND Bypass Groups** теперь находит ноды в группе ещё до первого открытия сабграфа. Раньше при первом запуске группа могла остаться активной, даже если внешний переключатель, в том числе в Value Presets из obvpm, был выключен.
+- **ND Bypass Groups**, **ND Bypass Nodes** и **ND Bypass Upstream** теперь возвращают ноды с UUID в обычный режим при включении переключателя или удалении контроллера. Заданные вручную режимы Bypass и Mute сохраняются.
+
 ## v1.6.1 — 2026-12-10
 
 ### English

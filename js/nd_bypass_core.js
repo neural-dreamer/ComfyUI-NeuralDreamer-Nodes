@@ -223,6 +223,15 @@ export function groupsTargets(g, ctrl, text) {
             if (!re.test(String(gr.title || "").trim())) continue;
             any = true;
             if (found.has(gr)) continue;
+            // LiteGraph tests node centres using cached bounds. In a subgraph that
+            // hasn't been drawn yet, every unmeasured node looks like [0,0,0,0].
+            // Measure once before the first matching group, leaving rendered bounds intact.
+            if (!found.size) {
+                for (const n of nodesOf(g)) {
+                    const rect = n.boundingRect;
+                    if (rect?.[2] === 0 && rect[3] === 0) n.updateArea?.();
+                }
+            }
             found.add(gr);
             gr.recomputeInsideNodes?.();
             for (const n of gr.nodes ?? gr._nodes ?? []) if (n && !isController(n) && !n.isVirtualNode) nodes.set(n.id, n);
@@ -274,6 +283,8 @@ export function isOff(g, ctrl) {
 /* ------------------------------------------------------------------ the reconciliation */
 
 const applied = (c) => { const p = (c.properties ||= {}); if (!p.nd_applied || typeof p.nd_applied !== "object") p.nd_applied = {}; return p.nd_applied; };
+// Record keys are strings, even on graphs indexed by numbers. Keep UUIDs intact.
+const recordedNode = (g, id) => g.getNodeById(id) ?? (String(+id) === id ? g.getNodeById(+id) : null);
 
 // Brings the modes of the managed nodes in line with the controllers of one graph.  -> {changed: how many modes were written}
 export function reconcile(g) {
@@ -310,7 +321,7 @@ export function reconcile(g) {
             const set = rec[id];
             delete rec[id];
             if (merged.has(+id) || merged.has(id) || ownedBy(id)) continue;
-            const n = g.getNodeById(+id);
+            const n = recordedNode(g, id);
             if (n && n.mode === set) { n.mode = ALWAYS; changed++; }
         }
     }
@@ -326,7 +337,7 @@ export function release(g, ctrl) {
         const set = rec[id];
         delete rec[id];
         if (others.some((c) => Object.hasOwn(applied(c), id))) continue;
-        const n = g.getNodeById(+id);
+        const n = recordedNode(g, id);
         if (n && n.mode === set) { n.mode = ALWAYS; changed++; }
     }
     return { changed };

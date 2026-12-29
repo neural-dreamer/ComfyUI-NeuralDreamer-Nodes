@@ -2,7 +2,7 @@
 
 Кастомные ноды для [ComfyUI](https://github.com/comfyanonymous/ComfyUI) от Neural Dreamer.
 
-[![Version](https://img.shields.io/badge/version-1.6.1-2f7de1)](https://github.com/neural-dreamer/ComfyUI-NeuralDreamer-Nodes/releases/latest)
+[![Version](https://img.shields.io/badge/version-1.6.2-2f7de1)](https://github.com/neural-dreamer/ComfyUI-NeuralDreamer-Nodes/releases/latest)
 [![License: MIT](https://img.shields.io/badge/license-MIT-2f7de1)](LICENSE)
 
 [English](README.md) · **Русский** · [История изменений](CHANGELOG.md)
@@ -423,6 +423,14 @@ Character Prompt Builder. Слева колонка кнопок раздело�
 ### ND Bypass Groups
 
 Байпасит ноды внутри групп. Впишите названия групп в `groups`, по одному в строке. `*` означает любой текст (`Upscale*` подходит к `Upscale Face` и `Upscale Body`), регистр не важен, строки, начинающиеся с `#`, игнорируются. Названия, к которым не подошла ни одна группа, показаны на ноде красным. Ищутся группы того воркфлоу (или подграфа), где стоит нода.
+
+**Как управлять группой снаружи сабграфа**
+
+1. Поместите **ND Bypass Groups** в тот же сабграф, что и группу. Введите её название в `groups`.
+2. Подключите внешний переключатель BOOLEAN к `active` через вход сабграфа. Если используете **comfyui-obvpm**, можно передать в сабграф весь набор параметров из **Value Presets** и подключить нужный выход **Unbundle** к `active`.
+3. Выключите переключатель, чтобы перевести группу в Bypass или Mute. Включите его, чтобы вернуть ноды в работу. Перед первым запуском открывать сабграф не требуется.
+
+Если нода осталась выключенной, проверьте, не задан ли Bypass или Mute вручную и не отключает ли её другой контроллер.
 
 ## ND Pack Parameters / ND Unpack Parameters
 

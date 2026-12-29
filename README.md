@@ -2,7 +2,7 @@
 
 Custom nodes for [ComfyUI](https://github.com/comfyanonymous/ComfyUI) by Neural Dreamer.
 
-[![Version](https://img.shields.io/badge/version-1.6.1-2f7de1)](https://github.com/neural-dreamer/ComfyUI-NeuralDreamer-Nodes/releases/latest)
+[![Version](https://img.shields.io/badge/version-1.6.2-2f7de1)](https://github.com/neural-dreamer/ComfyUI-NeuralDreamer-Nodes/releases/latest)
 [![License: MIT](https://img.shields.io/badge/license-MIT-2f7de1)](LICENSE)
 
 **English** · [Русский](README_RU.md) · [Changelog](CHANGELOG.md)
@@ -423,6 +423,14 @@ Bypasses single nodes. Wire any output of a node to a pin: the node gets its own
 ### ND Bypass Groups
 
 Bypasses the nodes inside groups. Write the names of the groups in `groups`, one per line. `*` stands for any text (`Upscale*` takes `Upscale Face` and `Upscale Body`), capital letters do not matter, and lines that start with `#` are ignored. Names that match no group are listed in red on the node. The groups of the workflow (or subgraph) the node is in are searched.
+
+**Control a group from outside a subgraph**
+
+1. Place **ND Bypass Groups** in the same subgraph as the group. Enter the group name in `groups`.
+2. Connect an external BOOLEAN toggle to `active` through a subgraph input. With **comfyui-obvpm**, you can also pass the **Value Presets** bundle into the subgraph and connect the matching **Unbundle** output to `active`.
+3. Turn the toggle off to bypass or mute the group. Turn it on to restore the nodes. You can queue the first run without opening the subgraph.
+
+If a node stays off, check whether it was bypassed or muted manually or whether another controller is keeping it off.
 
 ## ND Pack Parameters / ND Unpack Parameters
 
